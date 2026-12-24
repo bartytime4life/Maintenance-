@@ -40,7 +40,7 @@ It runs on one computer that you control, or on [GoDaddy](plant/README.md#put-it
 
 | | |
 | --- | --- |
-| **A trend that needs a look**<br><img src="docs/images/equipment.png" alt="Transfer conveyor CV-02. Vibration readings of 3, 5 and 7 are rising toward the site limit of 10, with a review due by December 25."> | **Parts and labor on the order**<br><img src="docs/images/work-order.png" alt="Scheduled inspection of the hydraulic press, assigned to Morgan. One bearing is issued at $18.50."> |
+| **A trend that needs a look**<br><img src="docs/images/equipment.png" alt="Transfer conveyor CV-02. Vibration readings of 3, 5 and 7 are rising toward the site limit of 10, and the app projects when to review it."> | **Parts and labor on the order**<br><img src="docs/images/work-order.png" alt="Scheduled inspection of the hydraulic press, assigned to Morgan. One bearing is issued at $18.50."> |
 | **A review for another team**<br><img src="docs/images/business-apps.png" alt="A draft handoff to Purchasing for work order WO-0001, above the six business apps."> | **Cost and downtime by machine**<br><img src="docs/images/history.png" alt="History shows 45 minutes down and $78.50 for the hydraulic press."> |
 
 <sub>All screens show the sample plant. Its machines, people and records are fictional.</sub>
@@ -95,6 +95,8 @@ The [facilities walkthrough](docs/facilities-demo.md) is a separate prototype in
 | [Put it on GoDaddy](plant/README.md#put-it-on-godaddy) | You want it on the web |
 | [Connect Workflow](plant/README.md#connect-workflow) | You want to send reviews to the other teams |
 | [Scheduling and local assistance](plant/README.md#scheduling-and-local-assistance) | You want to know how due dates, trends and the optional local AI work |
+| [Ask Qwen](QWEN.md) | You want to ask a local AI model about text on the page |
+| [Working across the suite](BUSINESS-SUITE.md) | You are changing something that another app reads |
 | [Verification](plant/README.md#verification) | You are changing the code or accepting a pilot |
 
 ## Good to know before you choose it

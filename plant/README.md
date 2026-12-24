@@ -51,7 +51,7 @@ Before you rely on it:
 - The preview and the published app share one database. A change in the preview is a change to the real records.
 - Anyone on the internet can reach the sign-in page. Use long, unique passwords. Everyone who signs in can change every record.
 - A restart or update signs everyone out. The records stay.
-- Workflow handoffs need a Workflow that the host can reach over https. One on your own computer can't be reached. The local AI model isn't available either.
+- Workflow handoffs need a Workflow that the host can reach over https. One on your own computer can't be reached. Local AI needs Ollama on the same computer, so **Ask Qwen** and local troubleshooting don't answer there.
 - The hosted copy starts empty. Records from your own computer aren't moved across.
 - Export the database from GoDaddy regularly. That is your backup.
 

@@ -19,7 +19,7 @@ function label(url) {
     if(qr.isDark(y,x)) path+='M'+x+' '+y+'h1v1h-1z';
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 '+(n+8)+' '+(n+8)+'" shape-rendering="crispEdges"><rect x="-4" y="-4" width="100%" height="100%" fill="white"/><path d="'+path+'"/></svg>';
 }
-const files={'/':['index.html','text/html'],'/app.js':['app.js','text/javascript'],'/style.css':['style.css','text/css']};
+const files={'/qwen.js':['qwen.js','text/javascript'],'/qwen.css':['qwen.css','text/css'],'/':['index.html','text/html'],'/app.js':['app.js','text/javascript'],'/style.css':['style.css','text/css']};
 const digest=v=>createHash('sha256').update(v).digest();
 
 function openLocal(env,demo) {
@@ -124,6 +124,7 @@ export function build(env,demo=false,web=null) {
       if(post && route==='/logout'){sessions.delete(key);return send({});}
       const actor=demo?'Demo':sessions.get(key)?.actor;
       if(!actor) return send({error:'Sign in again.'},401);
+      if(post && route==='/api/qwen') return (await import('./local-qwen.cjs')).default(req,res,p);
       const today=day();
       if(!post && route==='/state') {
         const {s,rev}=await update(s=>{
