@@ -1,4 +1,7 @@
 <h1 align="center">Maintenance</h1>
+
+**[Industrial maintenance app](plant/README.md)** · Run `node plant/server.mjs --demo` with Node.js 24 and open [the sample plant](http://127.0.0.1:4389/). The SQLite app includes equipment, recurring work, spares and Workflow handoffs. The facilities walkthrough below runs separately.
+
 <p align="center"><strong>A shift board for facilities teams</strong><br>
 See what needs attention, who’s handling it, and what’s ready to hand over.</p>
 
