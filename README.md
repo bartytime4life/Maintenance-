@@ -45,3 +45,6 @@ Water is collecting under a cooling pump at North Yard. The next production run 
 **Demo scope** · North Yard, its staff, and all five orders are fictional. Changes stay in the current tab. Refresh or select **Reset demo** to start over. This prototype has no shared database, live equipment connection, or dispatch notifications.
 
 [Download the demo](demo.html?raw=true) · [Share the PDF](docs/overview.pdf) · [Presenter notes](docs/presenter.md)
+
+
+[Ask Qwen locally with Ollama](QWEN.md)
