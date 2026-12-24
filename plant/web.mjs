@@ -1,5 +1,6 @@
 // Keeps the desk in a web host's MySQL database, because files saved there can be lost on an update.
 // Same shape as the SQLite desk: one row, and a save only counts if nobody saved first.
+import {createPublicKey} from 'node:crypto';
 import {empty} from './model.mjs';
 
 export async function openWeb(connection) {
@@ -29,12 +30,22 @@ export async function openWeb(connection) {
     await pool.execute('INSERT IGNORE INTO maintenance_desk VALUES(1,0,?)',[JSON.stringify(empty())]);
   } catch(e) {
     await pool.end();
+    if(e.code==='PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED')
+      throw Error('The database wants its public key before it takes a password. Add it as a secret named DB_PUBLIC_KEY. See Put it on GoDaddy in plant/README.md.');
     throw e;
   }
   return desk;
 }
+// Hosting pages can change the line breaks in a key, so it is read without them.
+export function publicKey(text) {
+  if(!text) return undefined;
+  const key=Buffer.from(text.replace(/-----[^-]+-----|\\n|\s/g,''),'base64');
+  try {return createPublicKey({key,format:'der',type:'spki'}).export({format:'pem',type:'spki'});}
+  catch {throw Error('DB_PUBLIC_KEY is not a public key. Copy all of it, from BEGIN to END.');}
+}
 // Set by the host once its database is turned on.
 export const connection=()=>({
   host:process.env.DB_HOST,port:Number(process.env.DB_PORT||3306),database:process.env.DB_NAME,
-  user:process.env.DB_USER,password:process.env.DB_PASSWORD
+  user:process.env.DB_USER,password:process.env.DB_PASSWORD,
+  serverPublicKey:publicKey(process.env.DB_PUBLIC_KEY)
 });

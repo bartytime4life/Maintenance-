@@ -43,7 +43,12 @@ This runs the app on [GoDaddy Node.js Hosting](https://www.godaddy.com/hosting/n
    | CMMS_ZONE | Your time zone, if it isn't America/Chicago |
    | CMMS_ORIGIN | The published https address without a trailing slash. Set it before printing QR labels |
 
-4. Deploy, then open the preview address and sign in.
+4. Deploy, then open the preview address and sign in. If the app doesn't start and its log asks for the database's public key, run this in GoDaddy's database page, save the result as a secret named DB_PUBLIC_KEY, and deploy again:
+
+   ```sql
+   SHOW STATUS LIKE 'Caching_sha2_password_rsa_public_key';
+   ```
+
 5. Publish when you are happy with it. That needs a free app slot in a GoDaddy Web Hosting plan. Previews are removed after 30 days.
 
 Before you rely on it:
@@ -90,7 +95,7 @@ Optional local analysis uses an already installed Ollama model on 127.0.0.1:1143
 
 ## Verification
 
-Run `node --test`. The web hosting tests need `npm install` in the repository folder and a MySQL or MariaDB database they can empty, given as `TEST_MYSQL=mysql://user:password@127.0.0.1:3306/name`. To include the real Workflow integration test, set WORKFLOW_SOURCE to an absolute path to a trusted Workflow checkout before running tests. It creates a temporary fictional site and board, checks six feeds, retries each task and rejects a wrong site. It never needs real account credentials. Local AI tests use a simulated response.
+Run `node --test`. The web hosting tests need `npm install` in the repository folder and a MySQL or MariaDB database they can empty, given as `TEST_MYSQL=mysql://user:password@127.0.0.1:3306/name`. MySQL 8 also needs its public key in `TEST_MYSQL_KEY`. To include the real Workflow integration test, set WORKFLOW_SOURCE to an absolute path to a trusted Workflow checkout before running tests. It creates a temporary fictional site and board, checks six feeds, retries each task and rejects a wrong site. It never needs real account credentials. Local AI tests use a simulated response.
 
 For deployment acceptance, check phone and desktop layouts, scan a printed label over private HTTPS, verify a real local model response, test backup restoration and reconcile a fictional handoff in each configured app.
 

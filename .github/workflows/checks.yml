@@ -40,6 +40,14 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm ci
+      # MySQL 8 takes a password over a plain connection only with a key we already trust.
+      - name: Read the database's public key
+        run: |
+          {
+            echo 'TEST_MYSQL_KEY<<END_OF_KEY'
+            docker exec ${{ job.services.mysql.id }} cat /var/lib/mysql/public_key.pem | tr -d '\0'
+            echo 'END_OF_KEY'
+          } >> "$GITHUB_ENV"
       - run: node --test
         working-directory: plant
         env:

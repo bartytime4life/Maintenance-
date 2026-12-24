@@ -1,5 +1,6 @@
 // A copy on a web host, against a real MySQL database that these tests empty.
 // TEST_MYSQL=mysql://user:password@127.0.0.1:3306/name node --test
+// Add TEST_MYSQL_KEY, the server's public key, when the user signs in with caching_sha2_password.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
@@ -7,10 +8,11 @@ import {once} from 'node:events';
 import {randomUUID} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {build} from './server.mjs';
-import {openWeb} from './web.mjs';
+import {openWeb,publicKey} from './web.mjs';
 
 const at=process.env.TEST_MYSQL && new URL(process.env.TEST_MYSQL);
-const connection=at && {host:at.hostname,port:Number(at.port||3306),user:at.username,password:at.password,database:at.pathname.slice(1)};
+const connection=at && {host:at.hostname,port:Number(at.port||3306),user:at.username,password:at.password,database:at.pathname.slice(1),
+  serverPublicKey:publicKey(process.env.TEST_MYSQL_KEY)};
 const options={skip:!at && 'Set TEST_MYSQL to run this.'};
 const password=randomUUID(),env={CMMS_USERS:JSON.stringify({pat:password})};
 async function mysql(query) {
@@ -77,7 +79,9 @@ test('a dropped database connection is replaced',options,async t=>{
 test('start uses the settings a web host gives',options,async t=>{
   await wipe();
   const app=spawn(process.execPath,[fileURLToPath(new URL('server.mjs',import.meta.url))],{env:{PATH:process.env.PATH,...env,
-    PORT:'43917',DB_HOST:connection.host,DB_PORT:String(connection.port),DB_NAME:connection.database,DB_USER:connection.user,DB_PASSWORD:connection.password}});
+    PORT:'43917',DB_HOST:connection.host,DB_PORT:String(connection.port),DB_NAME:connection.database,DB_USER:connection.user,DB_PASSWORD:connection.password,
+    // As a hosting page might keep it, on one line.
+    DB_PUBLIC_KEY:(process.env.TEST_MYSQL_KEY||'').replaceAll('\n','\\n')}});
   t.after(()=>app.kill());
   assert.match(String((await once(app.stdout,'data'))[0]),/records in MySQL/);
   assert.equal((await fetch('http://127.0.0.1:43917/',{method:'HEAD'})).status,200);
