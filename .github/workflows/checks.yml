@@ -1,0 +1,55 @@
+name: Maintenance checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        # GoDaddy runs 22.
+        node: [22, 24]
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: maintenance
+          MYSQL_ROOT_PASSWORD: only-for-tests
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1"
+          --health-interval 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # The handoff test runs against Workflow's own server.
+      - uses: actions/checkout@v4
+        with:
+          repository: bartytime4life/Workflow
+          path: workflow-app
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm ci
+      # MySQL 8 takes a password over a plain connection only with a key we already trust.
+      - name: Read the database's public key
+        run: |
+          {
+            echo 'TEST_MYSQL_KEY<<END_OF_KEY'
+            docker exec ${{ job.services.mysql.id }} cat /var/lib/mysql/public_key.pem | tr -d '\0'
+            echo 'END_OF_KEY'
+          } >> "$GITHUB_ENV"
+      - run: node --test
+        working-directory: plant
+        env:
+          TEST_MYSQL: mysql://root:only-for-tests@127.0.0.1:3306/maintenance
+          WORKFLOW_SOURCE: ${{ github.workspace }}/workflow-app
