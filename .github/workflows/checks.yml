@@ -9,6 +9,23 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        # GoDaddy runs 22.
+        node: [22, 24]
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: maintenance
+          MYSQL_ROOT_PASSWORD: only-for-tests
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1"
+          --health-interval 5s
+          --health-retries 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,8 +38,10 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: ${{ matrix.node }}
+      - run: npm ci
       - run: node --test
         working-directory: plant
         env:
+          TEST_MYSQL: mysql://root:only-for-tests@127.0.0.1:3306/maintenance
           WORKFLOW_SOURCE: ${{ github.workspace }}/workflow-app

@@ -7,6 +7,7 @@ import {randomBytes,timingSafeEqual,createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {apply,check,empty,sample,tick,forecast} from './model.mjs';
 import {workflow,prepare,assist} from './bridge.mjs';
+import {openWeb,connection} from './web.mjs';
 import QRCode from './qr.cjs';
 
 function label(url) {
@@ -21,36 +22,64 @@ function label(url) {
 const files={'/':['index.html','text/html'],'/app.js':['app.js','text/javascript'],'/style.css':['style.css','text/css']};
 const digest=v=>createHash('sha256').update(v).digest();
 
-export function build(env,demo=false) {
+function openLocal(env,demo) {
+  const home=env.CMMS_HOME||join(homedir(),'.maintenance-desk');
+  if(!demo) mkdirSync(home,{recursive:true,mode:0o700});
+  const db=new DatabaseSync(demo?':memory:':join(home,'desk.sqlite'));
+  db.exec('CREATE TABLE IF NOT EXISTS desk (id INTEGER PRIMARY KEY, rev INTEGER NOT NULL, data TEXT NOT NULL)');
+  db.prepare('INSERT OR IGNORE INTO desk VALUES(1,0,?)').run(JSON.stringify(demo?sample(today(env)):empty()));
+  return {
+    load() {
+      const {rev,data}=db.prepare('SELECT * FROM desk WHERE id=1').get();
+      return {rev,s:JSON.parse(data)};
+    },
+    save:(s,rev)=>db.prepare('UPDATE desk SET data=?,rev=rev+1 WHERE id=1 AND rev=?').run(JSON.stringify(s),rev).changes===1,
+    close:()=>db.close()
+  };
+}
+const today=env=>new Intl.DateTimeFormat('sv-SE',{timeZone:env.CMMS_ZONE||'America/Chicago'}).format(new Date());
+// Ties the records to one Workflow site and login. Returns whether that is new.
+function pin(env,s) {
+  if(!env.WF_SITE || !env.WF_LOGIN) return false;
+  const identity=JSON.stringify([env.WF_SITE,env.WF_LOGIN]);
+  if(s.workflow && s.workflow!==identity) throw Error('Restore this database’s Workflow site and login.');
+  if(s.workflow) return false;
+  s.workflow=identity;
+  return true;
+}
+const stale='Records changed. Refresh before trying again.';
+
+// `web` is the desk of a copy on a web host. See start().
+export function build(env,demo=false,web=null) {
   const origin=demo?null:env.CMMS_ORIGIN;
   if(origin) check(new URL(origin).origin===origin && origin.startsWith('https://'),'Use a private HTTPS origin.');
   if(env.CMMS_MODEL) check(!/cloud/i.test(env.CMMS_MODEL),'Choose an installed local model.');
   const users=demo?{}:JSON.parse(env.CMMS_USERS||'{}');
   if(!demo) check(Object.keys(users).length && Object.entries(users).every(([k,v])=>
     /^[\w.-]{2,36}$/.test(k) && typeof v==='string' && v.length>=14),'Set CMMS_USERS with passwords of 14+ characters.');
-  const day=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:env.CMMS_ZONE||'America/Chicago'}).format(new Date());
-  const home=env.CMMS_HOME||join(homedir(),'.maintenance-desk');
-  if(!demo) mkdirSync(home,{recursive:true,mode:0o700});
-  const db=new DatabaseSync(demo?':memory:':join(home,'desk.sqlite'));
-  db.exec('CREATE TABLE IF NOT EXISTS desk (id INTEGER PRIMARY KEY, rev INTEGER NOT NULL, data TEXT NOT NULL)');
-  db.prepare('INSERT OR IGNORE INTO desk VALUES(1,0,?)').run(JSON.stringify(demo?sample(day()):empty()));
-  function load() {
-    const {rev,data}=db.prepare('SELECT * FROM desk WHERE id=1').get();
-    return {rev,s:JSON.parse(data)};
+  const day=()=>today(env);
+  const desk=web||openLocal(env,demo);
+  if(!web && !demo) {
+    try {
+      const {s,rev}=desk.load();
+      if(pin(env,s)) check(desk.save(s,rev),stale);
+    } catch(e) {desk.close();throw e;}
   }
-  function save(s,rev) {
-    check(db.prepare('UPDATE desk SET data=?,rev=rev+1 WHERE id=1 AND rev=?').run(JSON.stringify(s),rev).changes,
-      'Records changed. Refresh before trying again.');
-  }
-  if(!demo && env.WF_SITE && env.WF_LOGIN) {
-    const {s,rev}=load();
-    const identity=JSON.stringify([env.WF_SITE,env.WF_LOGIN]);
-    if(s.workflow && s.workflow!==identity) {db.close();throw Error('Restore this database’s Workflow site and login.');}
-    if(!s.workflow) {s.workflow=identity;save(s,rev);}
+  const load=()=>desk.load();
+  const save=async(s,rev)=>check(await desk.save(s,rev),stale);
+  // For the app's own changes: starts over when someone else saved first.
+  async function update(change) {
+    for(let left=5;;left--) {
+      const {s,rev}=await load();
+      if(!change(s)) return {s,rev};
+      if(await desk.save(s,rev)) return {s,rev:rev+1};
+      check(left>1,stale);
+    }
   }
   const sessions=new Map(), sending=new Set();
   let attempts=0,windowEnd=0;
-  const cookie=origin?'__Host-cmms':'cmms_local';
+  const secure=!!web||!!origin;
+  const cookie=secure?'__Host-cmms':'cmms_local';
   const server=createServer(async(req,res)=>{
     function send(value,code=200,type='application/json') {
       res.writeHead(code,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store',
@@ -61,8 +90,11 @@ export function build(env,demo=false) {
     try {
       const base=origin||'http://127.0.0.1:'+req.socket.localPort;
       const post=req.method==='POST',route=req.url;
-      if(req.headers.host!==new URL(base).host || (post && (req.headers.origin!==base ||
-        req.headers['content-type']!=='application/json')) || (!post && req.method!=='GET'))
+      // A web host's proxy decides which address reaches the app, so there the browser says
+      // whether a change came from this app's own page. Other sites can't fake that header.
+      const own=web?req.headers['sec-fetch-site']==='same-origin':req.headers.origin===base;
+      if((!web && req.headers.host!==new URL(base).host) || (post && (!own ||
+        req.headers['content-type']!=='application/json')) || (!post && req.method!=='GET' && !(web && req.method==='HEAD')))
         return send({error:'Use the configured address.'},403);
       if(!post && Object.hasOwn(files,route)) {
         const [file,type]=files[route];
@@ -86,22 +118,24 @@ export function build(env,demo=false) {
           !timingSafeEqual(digest(users[p.user]),digest(p.password))) return send({error:'Sign-in failed.'},401);
         const id=randomBytes(32).toString('hex');
         sessions.set(id,{actor:p.user,until:now+28800000});
-        res.setHeader('Set-Cookie',cookie+'='+id+'; HttpOnly; SameSite=Lax; Path=/'+(origin?'; Secure':''));
+        res.setHeader('Set-Cookie',cookie+'='+id+'; HttpOnly; SameSite=Lax; Path=/'+(secure?'; Secure':''));
         return send({});
       }
       if(post && route==='/logout'){sessions.delete(key);return send({});}
       const actor=demo?'Demo':sessions.get(key)?.actor;
       if(!actor) return send({error:'Sign in again.'},401);
-      const {s,rev}=load(),today=day();
+      const today=day();
       if(!post && route==='/state') {
-        const n=s.jobs.length;
-        tick(s,today);
-        const changed=s.jobs.length!==n;
-        if(changed) save(s,rev);
-        return send({...s,assets:s.assets.map(a=>({...a,predicted:forecast(a)})),rev:rev+Number(changed),today,actor,demo,ai:!!env.CMMS_MODEL,wf:!demo && !!env.WF_URL});
+        const {s,rev}=await update(s=>{
+          const n=s.jobs.length;
+          tick(s,today);
+          return s.jobs.length!==n;
+        });
+        return send({...s,assets:s.assets.map(a=>({...a,predicted:forecast(a)})),rev,today,actor,demo,ai:!!env.CMMS_MODEL,wf:!demo && !!env.WF_URL});
       }
+      const {s,rev}=await load();
       if(!post && route.startsWith('/qr/') && s.assets.some(a=>a.id===route.slice(4)))
-        return send(label(base+'/#asset/'+route.slice(4)),200,'image/svg+xml');
+        return send(label((web && !origin?'https://'+req.headers.host:base)+'/#asset/'+route.slice(4)),200,'image/svg+xml');
       if(post && route==='/assist') return send({answer:await assist(env.CMMS_MODEL,s,p)});
       if(post && route==='/suite' && !demo) return send(await workflow(env));
       if(post && route==='/change') {
@@ -115,28 +149,41 @@ export function build(env,demo=false) {
           sending.add(p.request);
           try {
             const id=await workflow(env,t);
-            const latest=load();
-            latest.s.tickets.find(x=>x.body.request===p.request).sent=id;
-            latest.s.events.push({actor,day:today,change:p});
-            save(latest.s,latest.rev);
+            await update(s=>{
+              s.tickets.find(x=>x.body.request===p.request).sent=id;
+              return s.events.push({actor,day:today,change:p});
+            });
             return send({});
           } finally {sending.delete(p.request);}
         } else apply(s,p,actor,today);
         if(p.action==='prepare') s.events.push({actor,day:today,change:p});
-        save(s,rev);return send({});
+        await save(s,rev);return send({});
       }
       send({error:'Unknown route.'},404);
     } catch(e) {
+      if(web && (e.constructor!==Error || e.code)) console.error(e);
       send({error:e.constructor===Error && !e.code?e.message:'Request failed. Check configuration and connectivity.'},400);
     }
   });
-  server.once('close',()=>db.close());
+  server.once('close',()=>desk.close());
   return server;
+}
+async function start(env) {
+  const demo=process.argv.includes('--demo');
+  // Web hosts such as GoDaddy set DB_HOST and PORT. A copy on your own computer has neither.
+  if(!demo && env.DB_HOST) {
+    const web=await openWeb(connection());
+    const {s,rev}=await web.load();
+    if(pin(env,s)) check(await web.save(s,rev),stale);
+    build(env,false,web).listen(Number(env.PORT||4388),'0.0.0.0',()=>console.log('Maintenance is running with its records in MySQL.'));
+    return;
+  }
+  const port=demo?4389:Number(env.CMMS_PORT||4388);
+  build(env,demo).listen(port,'127.0.0.1',()=>console.log(
+    demo?'Temporary sample': 'Maintenance',!demo && env.CMMS_ORIGIN||'http://127.0.0.1:'+port));
+  if(!demo && env.PORT) console.log('Only this computer can open it. On a web host, turn on the MySQL database.');
 }
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   process.umask(0o077);
-  const demo=process.argv.includes('--demo');
-  const port=demo?4389:Number(process.env.CMMS_PORT||4388);
-  build(process.env,demo).listen(port,'127.0.0.1',()=>console.log(
-    demo?'Temporary sample': 'Maintenance',!demo && process.env.CMMS_ORIGIN||'http://127.0.0.1:'+port));
+  start(process.env).catch(e=>{console.error(e.message);process.exit(1);});
 }

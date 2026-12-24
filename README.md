@@ -5,7 +5,7 @@
 <p align="center">
   <a href="https://github.com/bartytime4life/Maintenance-/actions/workflows/checks.yml"><img alt="Maintenance checks" src="https://github.com/bartytime4life/Maintenance-/actions/workflows/checks.yml/badge.svg?branch=main"></a>
   <img alt="Node.js 24 or newer" src="https://img.shields.io/badge/Node.js-24%2B-126855">
-  <img alt="No runtime packages" src="https://img.shields.io/badge/runtime_packages-none-126855">
+  <img alt="No packages needed on your own PC" src="https://img.shields.io/badge/packages_on_your_PC-none-126855">
   <img alt="Stage: pilot" src="https://img.shields.io/badge/stage-pilot-98440f">
 </p>
 
@@ -23,7 +23,7 @@
 
 Maintenance helps a small plant keep track of its equipment, service plans, work orders and spare parts. Use it on its own, or connect it to [Workflow](https://github.com/bartytime4life/Workflow) to ask the purchasing, shipping, production and accounting teams for a review.
 
-It runs on one computer that you control, and your team uses it from a browser.
+It runs on one computer that you control, or on [GoDaddy](plant/README.md#put-it-on-godaddy), and your team uses it from a browser.
 
 ## What it answers
 
@@ -55,7 +55,12 @@ You need [Node.js 24 or newer](https://nodejs.org) and no account. Nothing you d
 4. Issue one **Sealed bearing**. The total goes up by $18.50.
 5. Set the status to **Complete**, add a repair note, downtime and labor, then save. Find the result under **History**.
 
-When you are ready to use your own equipment, [start a private pilot](plant/README.md#start-a-private-pilot).
+## Run it for real
+
+| You want | Do this |
+| --- | --- |
+| **To keep it on your own computer** | [Start a private pilot](plant/README.md#start-a-private-pilot). There are no packages to install. |
+| **To open it from anywhere** | [Put it on GoDaddy](plant/README.md#put-it-on-godaddy). Records are kept in GoDaddy's MySQL database. |
 
 ## Where Maintenance fits in the Business Suite
 
@@ -87,6 +92,7 @@ The [facilities walkthrough](docs/facilities-demo.md) is a separate prototype in
 | Guide | Read it when |
 | --- | --- |
 | [Start a private pilot](plant/README.md#start-a-private-pilot) | You are setting it up, adding users, using phones or making a backup |
+| [Put it on GoDaddy](plant/README.md#put-it-on-godaddy) | You want it on the web |
 | [Connect Workflow](plant/README.md#connect-workflow) | You want to send reviews to the other teams |
 | [Scheduling and local assistance](plant/README.md#scheduling-and-local-assistance) | You want to know how due dates, trends and the optional local AI work |
 | [Verification](plant/README.md#verification) | You are changing the code or accepting a pilot |
@@ -94,7 +100,8 @@ The [facilities walkthrough](docs/facilities-demo.md) is a separate prototype in
 ## Good to know before you choose it
 
 - It is a pilot for one plant and a small, trusted team. Everyone who signs in can change every record.
-- It only answers the computer it runs on until you set up private HTTPS for phones.
-- Backups are up to you: stop the app and copy its data folder. The Business Suite installer and Central Storage Backup don't include Maintenance yet.
+- On your own computer, it only answers that computer until you set up private HTTPS for phones.
+- On GoDaddy, anyone can reach the sign-in page, and it can't reach a Workflow that runs on your own computer.
+- Backups are up to you: stop the app and copy its data folder, or export the database from GoDaddy. The Business Suite installer and Central Storage Backup don't include Maintenance yet.
 - Nothing connects to your machines. People type in the readings, and a qualified person should set the limits and check each alert.
 - Costs are in US dollars.

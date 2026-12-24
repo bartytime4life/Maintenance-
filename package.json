@@ -1,0 +1,18 @@
+{
+  "name": "maintenance",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Starts the plant app on a web host. A copy on your own computer needs none of this: see plant/README.md.",
+  "main": "plant/server.mjs",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "build": "echo build",
+    "start": "node plant/server.mjs",
+    "demo": "node plant/server.mjs --demo"
+  },
+  "dependencies": {
+    "mysql2": "^3.27.0"
+  }
+}

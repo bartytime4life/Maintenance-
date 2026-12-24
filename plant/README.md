@@ -29,6 +29,34 @@ Visit [Maintenance](http://127.0.0.1:4388/). For more users supply a JSON object
 - CMMS_ZONE defaults to America/Chicago. CMMS_PORT defaults to 4388. For phones use a private HTTPS reverse proxy on the same host. Set CMMS_ORIGIN to the exact HTTPS origin without a trailing slash, preserve the public Host and Origin, and proxy to 127.0.0.1:4388. Restrict access to the plant network. Verify sign-in on a phone before printing permanent labels.
 - SQLite holds one versioned JSON document per installation. Conflicting updates are rejected. Refresh and review before retrying. The full history loads into memory. Benchmark before expanding beyond a pilot.
 
+## Put it on GoDaddy
+
+This runs the app on [GoDaddy Node.js Hosting](https://www.godaddy.com/hosting/nodejs), so your team can open it over the internet. Records go in GoDaddy's MySQL database, because files saved on the host can be lost in an update.
+
+1. In the [Node.js Hosting dashboard](https://setup.godaddy.com/nodejs), add an app. Connect this GitHub repository, or upload a ZIP of it without `node_modules`. Use the whole repository, not just this folder.
+2. Turn on the MySQL database. GoDaddy passes its details to the app.
+3. Add these secrets. The app doesn't start without the first one.
+
+   | Secret | Value |
+   | --- | --- |
+   | CMMS_USERS | Each user and a password of 14 or more characters, such as `{"pat":"a long password only Pat knows"}` |
+   | CMMS_ZONE | Your time zone, if it isn't America/Chicago |
+   | CMMS_ORIGIN | The published https address without a trailing slash. Set it before printing QR labels |
+
+4. Deploy, then open the preview address and sign in.
+5. Publish when you are happy with it. That needs a free app slot in a GoDaddy Web Hosting plan. Previews are removed after 30 days.
+
+Before you rely on it:
+
+- The preview and the published app share one database. A change in the preview is a change to the real records.
+- Anyone on the internet can reach the sign-in page. Use long, unique passwords. Everyone who signs in can change every record.
+- A restart or update signs everyone out. The records stay.
+- Workflow handoffs need a Workflow that the host can reach over https. One on your own computer can't be reached. The local AI model isn't available either.
+- The hosted copy starts empty. Records from your own computer aren't moved across.
+- Export the database from GoDaddy regularly. That is your backup.
+
+Another host works the same way if it uses https and sets `PORT` and the `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` and `DB_PASSWORD` values.
+
 ## Connect Workflow
 
 Configure [Workflow](https://github.com/bartytime4life/Workflow/blob/main/docs/setup.md) with its shared site folder and optional Sales export first. Use a dedicated non-viewer Workflow account with permission to create manual tasks. Supply these environment values to Maintenance before starting.
@@ -62,7 +90,7 @@ Optional local analysis uses an already installed Ollama model on 127.0.0.1:1143
 
 ## Verification
 
-Run `node --test`. To include the real Workflow integration test, set WORKFLOW_SOURCE to an absolute path to a trusted Workflow checkout before running tests. It creates a temporary fictional site and board, checks six feeds, retries each task and rejects a wrong site. It never needs real account credentials. Local AI tests use a simulated response.
+Run `node --test`. The web hosting tests need `npm install` in the repository folder and a MySQL or MariaDB database they can empty, given as `TEST_MYSQL=mysql://user:password@127.0.0.1:3306/name`. To include the real Workflow integration test, set WORKFLOW_SOURCE to an absolute path to a trusted Workflow checkout before running tests. It creates a temporary fictional site and board, checks six feeds, retries each task and rejects a wrong site. It never needs real account credentials. Local AI tests use a simulated response.
 
 For deployment acceptance, check phone and desktop layouts, scan a printed label over private HTTPS, verify a real local model response, test backup restoration and reconcile a fictional handoff in each configured app.
 
